@@ -105,23 +105,35 @@
       statusText.textContent = "Capture your photo again.";
     }
 
-    function confirmPhoto() {
-      if (!window.opener) {
-        statusText.textContent = "Please open this camera from the GCMS visitor portal.";
-        return;
-      }
 
-      window.opener.postMessage({
-        type: "GCMS_CAMERA_PHOTO",
-        photoData: photoData
-      }, "*");
+function confirmPhoto() {
+  if (!window.opener || window.opener.closed) {
+    statusText.textContent =
+      "Please open this camera from the GCMS visitor portal.";
+    return;
+  }
 
-      statusText.textContent = "Photo sent successfully. You may close this window.";
+  if (!photoData) {
+    statusText.textContent = "Please capture a photo first.";
+    return;
+  }
 
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-      }
-    }
+  window.opener.postMessage({
+    type: "GCMS_CAMERA_PHOTO",
+    photoData: photoData
+  }, "*");
+
+  statusText.textContent = "Photo sent! Closing camera...";
+
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+  }
+
+  setTimeout(() => {
+    window.close();
+  }, 700);
+}
+
   </script>
 
 </body>
