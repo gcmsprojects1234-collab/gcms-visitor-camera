@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GCMS Visitor Camera</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f4f6fb;
+      padding: 20px;
+    }
+    video, canvas, img {
+      width: 100%;
+      max-width: 420px;
+      border-radius: 12px;
+      margin: 15px auto;
+    }
+    button {
+      padding: 12px 20px;
+      margin: 7px;
+      border: 0;
+      border-radius: 8px;
+      background: #173b70;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    #preview, #retake, #confirm, canvas {
+      display: none;
+    }
+    #status { color: #333; }
+  </style>
+</head>
+<body>
+
+  <h2>GCMS Visitor Photo</h2>
+  <p id="status">Click Start Camera to continue.</p>
+
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas"></canvas>
+  <img id="preview">
+
+  <br>
+
+  <button id="start" onclick="startCamera()">Start Camera</button>
+  <button id="capture" onclick="capturePhoto()" style="display:none">Capture Photo</button>
+  <button id="retake" onclick="retakePhoto()">Retake</button>
+  <button id="confirm" onclick="confirmPhoto()">Confirm Photo</button>
+
+  <script>
+    let stream = null;
+    let photoData = "";
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const preview = document.getElementById("preview");
+    const statusText = document.getElementById("status");
+
+    async function startCamera() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: false
+        });
+
+        video.srcObject = stream;
+        video.style.display = "block";
+        document.getElementById("capture").style.display = "inline-block";
+        document.getElementById("start").style.display = "none";
+        statusText.textContent = "Camera is ready. Capture your photo.";
+      } catch (error) {
+        statusText.textContent =
+          "Camera unavailable. Allow camera permission and try again.";
+      }
+    }
+
+    function capturePhoto() {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      canvas.getContext("2d").drawImage(
+        video, 0, 0, canvas.width, canvas.height
+      );
+
+      photoData = canvas.toDataURL("image/jpeg", 0.85);
+      preview.src = photoData;
+
+      video.style.display = "none";
+      preview.style.display = "block";
+      document.getElementById("capture").style.display = "none";
+      document.getElementById("retake").style.display = "inline-block";
+      document.getElementById("confirm").style.display = "inline-block";
+
+      statusText.textContent = "Check your photo.";
+    }
+
+    function retakePhoto() {
+      preview.style.display = "none";
+      video.style.display = "block";
+      document.getElementById("retake").style.display = "none";
+      document.getElementById("confirm").style.display = "none";
+      document.getElementById("capture").style.display = "inline-block";
+      statusText.textContent = "Capture your photo again.";
+    }
+
+    function confirmPhoto() {
+      if (!window.opener) {
+        statusText.textContent = "Please open this camera from the GCMS visitor portal.";
+        return;
+      }
+
+      window.opener.postMessage({
+        type: "GCMS_CAMERA_PHOTO",
+        photoData: photoData
+      }, "*");
+
+      statusText.textContent = "Photo sent successfully. You may close this window.";
+
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    }
+  </script>
+
+</body>
+</html>
