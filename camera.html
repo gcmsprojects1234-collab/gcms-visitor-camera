@@ -4,6 +4,7 @@
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GCMS Visitor Camera</title>
+
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -11,12 +12,14 @@
       background: #f4f6fb;
       padding: 20px;
     }
+
     video, canvas, img {
       width: 100%;
       max-width: 420px;
       border-radius: 12px;
       margin: 15px auto;
     }
+
     button {
       padding: 12px 20px;
       margin: 7px;
@@ -27,12 +30,21 @@
       font-size: 16px;
       cursor: pointer;
     }
+
     #preview, #retake, #confirm, canvas {
       display: none;
     }
-    #status { color: #333; }
+
+    #close {
+      background: #b83232;
+    }
+
+    #status {
+      color: #333;
+    }
   </style>
 </head>
+
 <body>
 
   <h2>GCMS Visitor Photo</h2>
@@ -45,9 +57,16 @@
   <br>
 
   <button id="start" onclick="startCamera()">Start Camera</button>
-  <button id="capture" onclick="capturePhoto()" style="display:none">Capture Photo</button>
+
+  <button id="capture" onclick="capturePhoto()" style="display:none">
+    Capture Photo
+  </button>
+
   <button id="retake" onclick="retakePhoto()">Retake</button>
+
   <button id="confirm" onclick="confirmPhoto()">Confirm Photo</button>
+
+  <button id="close" onclick="closeCamera()">Close Camera</button>
 
   <script>
     let stream = null;
@@ -67,9 +86,12 @@
 
         video.srcObject = stream;
         video.style.display = "block";
+
         document.getElementById("capture").style.display = "inline-block";
         document.getElementById("start").style.display = "none";
+
         statusText.textContent = "Camera is ready. Capture your photo.";
+
       } catch (error) {
         statusText.textContent =
           "Camera unavailable. Allow camera permission and try again.";
@@ -77,6 +99,11 @@
     }
 
     function capturePhoto() {
+      if (!video.videoWidth || !video.videoHeight) {
+        statusText.textContent = "Camera is not ready yet. Please try again.";
+        return;
+      }
+
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
 
@@ -89,50 +116,71 @@
 
       video.style.display = "none";
       preview.style.display = "block";
+
       document.getElementById("capture").style.display = "none";
       document.getElementById("retake").style.display = "inline-block";
       document.getElementById("confirm").style.display = "inline-block";
+
+      stopCameraStream();
 
       statusText.textContent = "Check your photo.";
     }
 
     function retakePhoto() {
       preview.style.display = "none";
-      video.style.display = "block";
+
       document.getElementById("retake").style.display = "none";
       document.getElementById("confirm").style.display = "none";
-      document.getElementById("capture").style.display = "inline-block";
+
+      startCamera();
+
       statusText.textContent = "Capture your photo again.";
     }
 
+    function confirmPhoto() {
+      if (!window.opener || window.opener.closed) {
+        statusText.textContent =
+          "Please open this camera from the GCMS visitor portal.";
+        return;
+      }
 
-function confirmPhoto() {
-  if (!window.opener || window.opener.closed) {
-    statusText.textContent =
-      "Please open this camera from the GCMS visitor portal.";
-    return;
-  }
+      if (!photoData) {
+        statusText.textContent = "Please capture a photo first.";
+        return;
+      }
 
-  if (!photoData) {
-    statusText.textContent = "Please capture a photo first.";
-    return;
-  }
+      window.opener.postMessage({
+        type: "GCMS_CAMERA_PHOTO",
+        photoData: photoData
+      }, "*");
 
-  window.opener.postMessage({
-    type: "GCMS_CAMERA_PHOTO",
-    photoData: photoData
-  }, "*");
+      statusText.textContent = "Photo sent! Closing camera...";
 
-  statusText.textContent = "Photo sent! Closing camera...";
+      stopCameraStream();
 
-  if (stream) {
-    stream.getTracks().forEach(track => track.stop());
-  }
+      setTimeout(function() {
+        window.close();
+      }, 700);
+    }
 
-  setTimeout(() => {
-    window.close();
-  }, 700);
-}
+    function stopCameraStream() {
+      if (stream) {
+        stream.getTracks().forEach(function(track) {
+          track.stop();
+        });
+        stream = null;
+      }
+    }
+
+    function closeCamera() {
+      stopCameraStream();
+      window.close();
+
+      statusText.textContent =
+        "If this tab did not close, please close it manually.";
+    }
+
+    window.addEventListener("beforeunload", stopCameraStream);
 
   </script>
 
